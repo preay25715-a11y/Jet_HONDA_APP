@@ -183,6 +183,12 @@ android/           แอป Android (MainActivity + JetBridge: USB OTG / BLE / 
 ## v1.3.2
 - Version badge (e.g. `v1.3.3`) placed after "By เปรียวจูนเนอร์" in the header and on the licence screen.
 
+## v1.6.15 — nothing shows before the logo clip any more (no play button, no other page)
+- The video is **invisible (plain black) until its first frame is really playing**, then fades in (`#splash.vid.go`). Before that the Android WebView's own ▶ play button / poster / controls can no longer be seen: a 1×1 transparent `poster`, and every `::-webkit-media-controls*` part is hidden.
+- The splash now sits **above the licence page** (z-index 100000 > 99999) and the licence page is no longer hidden under `body.locked` while the clip plays: a phone without a licence used to show the licence / app page behind the loading clip. Now the clip plays first, then the licence page appears.
+- A tap on the screen now **pauses the clip** as well as hiding it, so the sound stops at once.
+- Tests: the clip is on top and visible at 1.6 s on an unlicensed phone, hidden (opacity 0, paused) while `play()` is delayed by 1.8 s, plays to its end in ~9 s, tap skip, licence page after it, no page errors.
+
 ## v1.6.14 — the shop's animated logo clip plays at start-up instead of the still logo
 - **Start-up splash:** the clip `assets/intro.mp4` (logo reveal with sparks, lightning and smoke, 1280×720, 7.9 s, with its sound; the original 4.5 MB re-encoded to 1.6 MB, H.264 + AAC, same look) now plays full-screen where the still logo / title / progress bar were. It is built **into the app** (`@@INTRO@@` in `src/index.html`, base64 in the single HTML, so the Android APK and the stand-alone HTML both have it and nothing is loaded from the network or a second file).
 - The app is ready after about two seconds; the splash then **waits for the clip to end** (or **a tap on the screen skips it** — a small "แตะเพื่อข้าม" shows at the bottom). The last frame (the full logo) fades out into the app.

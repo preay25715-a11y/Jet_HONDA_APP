@@ -245,12 +245,14 @@ label.f .lh{display:flex;align-items:center;gap:4px}
 #splash.vid{background:#000}
 #splash.vid .sp-in{display:none}
 .sp-vid,.sp-skip{display:none}
-#splash.vid{overflow:hidden}
-#splash.vid .sp-vid{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,177.78vh);height:auto;aspect-ratio:16/9;object-fit:fill;background:#000;
+.sp-vid::-webkit-media-controls,.sp-vid::-webkit-media-controls-panel,.sp-vid::-webkit-media-controls-overlay-play-button,.sp-vid::-webkit-media-controls-start-playback-button,.sp-vid::-webkit-media-controls-enclosure{display:none!important;-webkit-appearance:none}      /* no play button, ever */
+#splash.vid{overflow:hidden;z-index:100000}      /* above the licence page (99999): on a device without a licence the clip plays first, then the licence page */
+#splash.vid .sp-vid{opacity:0;display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,177.78vh);height:auto;aspect-ratio:16/9;object-fit:fill;background:#000;
  -webkit-mask-image:linear-gradient(to bottom,transparent,#000 3.5%,#000 96.5%,transparent),linear-gradient(to right,transparent,#000 6%,#000 94%,transparent);-webkit-mask-composite:source-in;
  mask-image:linear-gradient(to bottom,transparent,#000 3.5%,#000 96.5%,transparent),linear-gradient(to right,transparent,#000 6%,#000 94%,transparent);mask-composite:intersect}      /* the frame edges fade into the black */
 @media (orientation:portrait){#splash.vid .sp-vid{width:150vw}}      /* a tall phone: the clip is shown larger, only its quiet sides are cut */
 #splash.vid .sp-skip{display:block;position:absolute;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;font-size:12px;letter-spacing:.12em;color:#8ea4c8;opacity:0;animation:spSkip .6s 1.2s forwards;pointer-events:none}
+#splash.vid.go .sp-vid{opacity:1;transition:opacity .2s}      /* shown only once frames are really playing: until then plain black */
 @keyframes spSkip{to{opacity:.6}}
 .sp-in{display:flex;flex-direction:column;align-items:center;gap:1.8vh}
 .sp-logo{width:clamp(80px,30vh,210px);height:auto;filter:drop-shadow(0 0 22px #2f7cf6aa);animation:spPop .9s cubic-bezier(.2,1.4,.4,1) both}
@@ -421,7 +423,7 @@ table.mtab{border-collapse:separate;border-spacing:0;font-family:var(--disp);fon
 
 /* ---- licence lock screen ---- */
 #lic{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 0,#0d2246,#050b18 70%);overflow:auto}
-#lic.show{display:flex}body.locked>*:not(#lic){visibility:hidden}
+#lic.show{display:flex}body.locked>*:not(#lic):not(#splash){visibility:hidden}      /* the start-up clip stays visible above the licence page (v1.6.15) */
 .licbox{width:min(560px,94vw);max-height:98vh;display:flex;flex-direction:column;align-items:center;gap:clamp(5px,1.6vh,10px);padding:clamp(8px,2vh,18px);text-align:center}
 .liclogo{height:clamp(44px,15vh,110px);width:auto;border-radius:14px}
 .licbox h1{margin:0;font-family:var(--disp);font-size:clamp(18px,5vh,30px)}.licsub{color:#9fb5da;font-size:clamp(11px,2.6vh,14px);margin-top:-4px}

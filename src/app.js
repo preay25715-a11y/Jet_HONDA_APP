@@ -675,9 +675,10 @@
     const vid = $('#spVid'), spEl = $('#splash');
     const introEnd = vid ? new Promise((res) => {
       let done = false; const fin = () => { if (!done) { done = true; res(); } };
+      const skip = () => { try { vid.pause(); } catch (e) { /* ignore */ } fin(); };                  // a tap: the sound stops with the picture
       const fall = () => { if (spEl) spEl.classList.remove('vid'); fin(); };
-      vid.addEventListener('ended', fin); vid.addEventListener('error', fall); if (spEl) spEl.addEventListener('click', fin);
-      const dog = setTimeout(fall, 3500); vid.addEventListener('playing', () => clearTimeout(dog), { once: true });
+      vid.addEventListener('ended', fin); vid.addEventListener('error', fall); if (spEl) spEl.addEventListener('click', skip);
+      const dog = setTimeout(fall, 3500); vid.addEventListener('playing', () => { clearTimeout(dog); if (spEl) spEl.classList.add('go'); }, { once: true });      // 'go' = the first frame is really on screen
       try { const p0 = vid.play(); if (p0 && p0.catch) p0.catch(() => { vid.muted = true; const p1 = vid.play(); if (p1 && p1.catch) p1.catch(fall); }); } catch (e) { fall(); }       // with sound first; muted when the system will not autoplay with sound
     }) : Promise.resolve();
     setTimeout(hideSplash, vid ? 14000 : 6000); // fail-safe
