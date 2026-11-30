@@ -141,6 +141,7 @@
     ['ตัดการรับค่าจากจอทาง Bluetooth แล้ว — ลิงก์จอ (โทรศัพท์เป็นอะแดปเตอร์) ใช้บลูทูธทีละทิศทาง', 'Stopped taking values from the screen over Bluetooth — the screen link (phone as adapter) uses Bluetooth, one direction at a time'],
     ['เชื่อมจอใหม่ไม่สำเร็จ — กดเชื่อม Bluetooth ในหน้า Setup อีกครั้ง', 'Could not reconnect the screen — press Connect Bluetooth in Setup again'],
     ['ตัดการเชื่อมต่อจอแล้ว', 'Screen disconnected'],
+    ['แตะเพื่อข้าม', 'Tap to skip'],
     [' · ถามจอแล้ว ', ' · asked the screen '],
     [' ครั้ง · จอตอบ ', ' times · answered '],
     ['กำลังรับค่าสดจากจอ Smart Gauge อยู่แล้ว', 'Already receiving live values from the Smart Gauge screen'],

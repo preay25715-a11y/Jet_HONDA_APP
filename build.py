@@ -12,6 +12,8 @@ h = h.replace('@@VERSION@@', VER).replace('/*@@JS@@*/', '/*@@JS@@*/')
 h = h.replace('<!--DEVBTN-->', '<button class="mini" id="bDemo">DEMO</button>' if DEV else '')
 h = h.replace('<!--DEVOPT-->', '<div class="opt" data-c="demo"><div class="ic">🎮</div><div><b>DEMO</b></div></div>' if DEV else '')
 R = B/'assets'
+import base64
+h = h.replace('@@INTRO@@', 'data:video/mp4;base64,' + base64.b64encode((R/'intro.mp4').read_bytes()).decode())      # v1.6.14: the animated logo clip of the shop (start-up splash)
 h = h.replace('@@LOGO_S@@', 'data:image/webp;base64,' + (R/'logo_small.b64').read_text()).replace('@@LOGO_B@@', 'data:image/webp;base64,' + (R/'logo_big.b64').read_text())
 o = B/'dist'; o.mkdir(exist_ok=True)
 if DEV:

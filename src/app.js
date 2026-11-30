@@ -671,7 +671,16 @@
     const t0 = Date.now();
     const sp = (pct, msg) => { $('#spBar').style.width = pct + '%'; if (msg) $('#spMsg').textContent = msg; };
     const hideSplash = () => { const el = $('#splash'); if (!el || el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), 600); };
-    setTimeout(hideSplash, 6000); // fail-safe
+    // v1.6.14: the shop's animated logo clip plays instead of the still logo; a tap skips it. If it cannot play (no codec, blocked, stuck) the still splash comes back.
+    const vid = $('#spVid'), spEl = $('#splash');
+    const introEnd = vid ? new Promise((res) => {
+      let done = false; const fin = () => { if (!done) { done = true; res(); } };
+      const fall = () => { if (spEl) spEl.classList.remove('vid'); fin(); };
+      vid.addEventListener('ended', fin); vid.addEventListener('error', fall); if (spEl) spEl.addEventListener('click', fin);
+      const dog = setTimeout(fall, 3500); vid.addEventListener('playing', () => clearTimeout(dog), { once: true });
+      try { const p0 = vid.play(); if (p0 && p0.catch) p0.catch(() => { vid.muted = true; const p1 = vid.play(); if (p1 && p1.catch) p1.catch(fall); }); } catch (e) { fall(); }       // with sound first; muted when the system will not autoplay with sound
+    }) : Promise.resolve();
+    setTimeout(hideSplash, vid ? 14000 : 6000); // fail-safe
     sp(15, 'โหลดธีมและหน้าจอ…');
     applyTheme(); applyLogo(); go(0); pills(); renderEcu(); showCenter(); renderTiles();
     sp(45, 'เปิดคลังไฟล์ ECU…');
@@ -679,7 +688,7 @@
     sp(75, 'เตรียมโปรโตคอล K-LINE…');
     await P.sleep(250);
     sp(100, window.JetApp ? 'พร้อม · USB OTG + Bluetooth' : 'พร้อมใช้งาน');
-    await P.sleep(Math.max(300, 1900 - (Date.now() - t0)));
+    await Promise.all([P.sleep(Math.max(300, 1900 - (Date.now() - t0))), introEnd]);          // the clip plays to its end (or a tap), the app is ready long before
     hideSplash();
     log('info', window.JetApp ? 'Jet Smart Gauge (Android APP) พร้อมใช้งาน · USB OTG + Bluetooth' : 'Jet Smart Gauge พร้อมใช้งาน · Web Serial: ' + ('serial' in navigator ? 'มี' : 'ไม่มี') + ' · Bluetooth: ' + ('bluetooth' in navigator ? 'มี' : 'ไม่มี'));
   })();
