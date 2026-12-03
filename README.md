@@ -183,6 +183,15 @@ android/           แอป Android (MainActivity + JetBridge: USB OTG / BLE / 
 ## v1.3.2
 - Version badge (e.g. `v1.3.3`) placed after "By เปรียวจูนเนอร์" in the header and on the licence screen.
 
+## v1.6.17 — faster USB link to the Smart Gauge screen (needs the screen's next firmware; nothing changes until then)
+- **New MFB-LINK command BAUD 0x28.** After connecting at 115200 (always), the Android app asks the screen for **460800**; the screen answers at the old speed, then both change. A 55-byte LIVE answer takes 4.8 ms at 115200 and 1.2 ms at 460800, so every question → answer round trip is about 4 ms shorter.
+- **Safe with every firmware:** a screen without the command refuses (status 2) and nothing changes; if the phone cannot change its port speed or the screen does not answer at the new speed, the app goes back by itself. The screen falls back to 115200 after 2 s without a frame, and the app asks for the fast speed again when the screen stops answering (e.g. after the phone was asleep). On disconnect the app asks the screen to go back to 115200 first.
+- The connect handshake tries PING three times (1.5 s, then 0.9 s twice) instead of once for 2 s: an app restarted within 2 s of a crash finds a screen that has not yet fallen back.
+- Setup shows the speed when it is fast: "🟢 Receiving … · USB 460800 · asked 62/s · new values 24 · screen answers in 8 ms". The line now shows both the questions a second and the new values a second (a steady value — key ON, engine off — has 0 new values and that is fine).
+- Only the Android app (USB through the app's driver) negotiates; Web Serial in a browser stays at 115200.
+- Screen side (separate repo, branch `fast-link`, **not released**): command 0x28 + the fallback + a 1 ms service tick for the app-link task. K-line (motorcycle) mode is unchanged: there the app link is served between two K-line requests.
+- Tests: simulated screen that really drops anything sent at the wrong speed — negotiation (460800 both sides, values flow), quiet screen falls back → app re-negotiates by itself, disconnect restores 115200, old firmware (no change, no port calls), phone cannot switch (still works), app restarted while the screen is still fast.
+
 ## v1.6.16 — much less delay between the Smart Gauge screen and the app
 Measured with a simulated screen that refreshes 25 values a second and a 10 ms answer time (desktop Chrome; the same test before / after):
 

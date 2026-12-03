@@ -108,7 +108,7 @@
     ['🟡 เปิดสาย USB แล้ว — รอจอส่งค่า…', '🟡 USB cable open — waiting for the screen to send values…'],
     ['🟢 รับค่าจากจอ ', '🟢 Receiving values from the screen '],
     [' · ใช้เติมค่าที่ OBD ไม่มี', ' · filling in values OBD does not have'],
-    [' ค่าใหม่/วินาที · จอตอบใน ', ' new values/s · screen answers in '],
+    [' · ถามจอ ', ' · asked '], [' · ค่าใหม่ ', ' · new values '], [' · จอตอบใน ', ' · screen answers in '],
     [' · ป้อนเข้า Dash / AFR LOG', ' · feeding the Dash / AFR LOG'],
     ['🟡 เชื่อมจอแล้ว แต่จอยังไม่มีค่า (จอยังไม่ได้ต่อรถ / กุญแจยังไม่ ON)', '🟡 Screen connected but it has no values yet (not linked to the car / key not ON)'],
     ['🟠 จออยู่ในโหมดทดลอง (DEMO) — ค่าเป็นตัวเลขจำลอง จึงไม่นำเข้าแอป', '🟠 The screen is in DEMO mode — the numbers are made up, so they are not taken into the app'],

@@ -136,7 +136,8 @@
       const L = r && r[0] === 0 ? decodeLive(Array.from(r.slice(1))) : null;
       if (L) F.fails = 0;
       else if (r && r[0] === 2) { F.state = 'old'; F.last = null; break; }                    // refused: firmware older than v1.0.15
-      else if (++F.fails >= 3 && F.state !== 'stall') { F.state = 'stall'; F.last = null; }
+      else if (++F.fails === 2 && g.baud > 115200) { try { await g.recover(); } catch (e) { /* the link is gone: the next question says so */ } }      // the screen went back to the slow speed: ask for the fast one again
+      else if (F.fails >= 3 && F.state !== 'stall') { F.state = 'stall'; F.last = null; }
       // the next question goes out BEFORE this answer is processed
       if (!g.noSensors && !ecuLive() && !F.fails && Date.now() - sensAt >= (F.state === 'idle' ? 1000 : SENS_MS)) { sensAt = Date.now(); nxt = sens(); }
       else nxt = ask(F.fails ? FAIL_WAIT : F.state === 'idle' ? IDLE_WAIT : Math.max(ecuLive() ? 40 : 0, GAP - (performance.now() - s0)));
@@ -192,7 +193,7 @@
     if (!usb && !ble) h = 'เบราว์เซอร์นี้ไม่รองรับ USB / Bluetooth — ใช้แอป Android หรือ Chrome / Edge';
     else if (!on && F.state !== 'old') h = F.retry ? '🟡 จอหลุดการเชื่อมต่อ — กำลังเชื่อม Bluetooth ใหม่…' : 'ยังไม่ได้เชื่อม — เชื่อมจอ Smart Gauge ทางสาย USB (OTG) หรือ Bluetooth';
     else if (F.state === 'conn') h = via === 'ble' ? '🟡 เชื่อม Bluetooth แล้ว — รอจอส่งค่า…' : '🟡 เปิดสาย USB แล้ว — รอจอส่งค่า…';
-    else if (F.state === 'flow') h = '🟢 รับค่าจากจอ ' + esc((F.g && (F.g.fw || F.g.name)) || 'Smart Gauge') + (via === 'ble' ? ' · Bluetooth' : ' · USB') + ' · ' + F.rateNew.toFixed(0) + ' ค่าใหม่/วินาที · จอตอบใน ' + Math.round(F.rtt) + ' ms' + (ecuLive() ? ' · ใช้เติมค่าที่ OBD ไม่มี' : ' · ป้อนเข้า Dash / AFR LOG');
+    else if (F.state === 'flow') h = '🟢 รับค่าจากจอ ' + esc((F.g && (F.g.fw || F.g.name)) || 'Smart Gauge') + (via === 'ble' ? ' · Bluetooth' : ' · USB' + (F.g && F.g.baud > 115200 ? ' ' + F.g.baud : '')) + ' · ถามจอ ' + F.rate.toFixed(0) + ' ครั้ง/วินาที · ค่าใหม่ ' + F.rateNew.toFixed(0) + ' · จอตอบใน ' + Math.round(F.rtt) + ' ms' + (ecuLive() ? ' · ใช้เติมค่าที่ OBD ไม่มี' : ' · ป้อนเข้า Dash / AFR LOG');
     else if (F.state === 'idle') h = '🟡 เชื่อมจอแล้ว แต่จอยังไม่มีค่า (จอยังไม่ได้ต่อรถ / กุญแจยังไม่ ON)';
     else if (F.state === 'demo') h = '🟠 จออยู่ในโหมดทดลอง (DEMO) — แสดงค่าจำลองบน Dash ให้ลองแอปได้ แต่ไม่บันทึกลง AFR LOG และไม่ปรับค่าที่แอปจำไว้';
     else if (F.state === 'stall') h = via === 'ble' ? '🔴 จอไม่ตอบ — อยู่ใกล้จอหรือไม่ / จอเปิดอยู่หรือไม่' : '🔴 จอไม่ตอบ — ตรวจสาย USB / เปิดจอไว้หรือไม่';
@@ -218,7 +219,7 @@
     b.className = 'chipst ' + c[0];
     t.innerHTML = c[1] + '<span class="sw' + (c[3] ? ' nn' : '') + '"> ' + c[2] + '</span>';                // landscape phones show the icon only, a narrow portrait phone too when all is well (CSS)
     const via = k === 'search' ? F.pend : k === 'retry' ? 'ble' : viaOf();
-    b.title = 'Smart Gauge · ' + (via === 'ble' ? 'Bluetooth' : 'USB') + ' · ' + c[2] + (k === 'flow' ? ' · ' + F.rateNew.toFixed(0) + '/s · ' + Math.round(F.rtt) + ' ms' : '');
+    b.title = 'Smart Gauge · ' + (via === 'ble' ? 'Bluetooth' : 'USB' + (F.g && F.g.baud > 115200 ? ' ' + F.g.baud : '')) + ' · ' + c[2] + (k === 'flow' ? ' · ' + F.rateNew.toFixed(0) + '/s · ' + Math.round(F.rtt) + ' ms' : '');
   }
   function pending(via) { F.pend = via || 0; chip(); }
   function tick() {

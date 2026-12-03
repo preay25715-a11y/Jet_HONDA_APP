@@ -91,7 +91,7 @@
    * response type = request | 0x80, payload[0] = status (0 = OK)      */
   P.LINK = {
     PING: 0x01, WAKE: 0x02, TXRX: 0x03, SENSE: 0x04,
-    FILE_BEGIN: 0x10, FILE_CHUNK: 0x11, FILE_END: 0x12, FILE_LIST: 0x13, SENSORS: 0x20,
+    FILE_BEGIN: 0x10, FILE_CHUNK: 0x11, FILE_END: 0x12, FILE_LIST: 0x13, SENSORS: 0x20, BAUD: 0x28,
     ST_OK: 0, ST_TIMEOUT: 1, ST_ERR: 2,
   };
   P.linkEncode = (type, payload) => {

@@ -75,6 +75,7 @@
     need(n, deadline) { return SerialStream.prototype.need.call(this, n, deadline); }
     async setBreak(on) { root.JetNative.usbSetBreak(!!on); }
     async reopen(baud) { root.JetNative.usbSetBaud(baud); this.baud = baud; }
+    async setBaud(baud) { const ok = !!root.JetNative.usbSetBaud(baud); if (ok) this.baud = baud; return ok; }
     async close() { Bus.h['usb-data'] = Bus.h['usb-lost'] = null; root.JetNative.usbClose(); }
   }
 
@@ -196,7 +197,7 @@
 
   /* ---------------- 2) Smart Gauge (MFB-LINK) ---------------- */
   class GaugeLink {
-    constructor(via, device) { this.device = device || null; this.kind = via === 'usb' ? 'gauge-usb' : 'gauge-ble'; this.via = via; this.name = 'SMART GAUGE ' + (via === 'usb' ? 'USB' : 'BLE'); this.pending = null; this.parser = new P.LinkParser((t, p) => this._onFrame(t, p)); this.chunk = 180; }
+    constructor(via, device) { this.device = device || null; this.kind = via === 'usb' ? 'gauge-usb' : 'gauge-ble'; this.via = via; this.name = 'SMART GAUGE ' + (via === 'usb' ? 'USB' : 'BLE'); this.pending = null; this.parser = new P.LinkParser((t, p) => this._onFrame(t, p)); this.chunk = 180; this.baud = 115200; }
     async open() {
       if (NATIVE) {
         this.s = this.via === 'usb' ? new NativeUsbStream() : new NativeBle();
@@ -218,17 +219,43 @@
         this.tx.addEventListener('characteristicvaluechanged', (e) => this.parser.push(new Uint8Array(e.target.value.buffer)));
         this.name = 'GAUGE ' + (this.dev.name || 'BLE');
       }
-      const r = await this.request(P.LINK.PING, [], 2000);
+      // up to three tries: a screen that was left at the fast speed a moment ago goes back to 115200 by itself after 2 s of silence
+      let r = null; for (let a = 0; a < 3 && !r; a++) r = await this.request(P.LINK.PING, [], a ? 900 : 1500);
       if (!r) throw new Error('เชื่อมต่อได้แต่เกจไม่ตอบ (อัปเดตเฟิร์มแวร์เกจเป็น bridge v1) (อัปเดตเฟิร์มแวร์เกจ)');
       this.fw = String.fromCharCode(...r.slice(1));
+      await this._fast();
       return true;
+    }
+    // v1.6.17 — a faster USB link (Android app only). The screen always starts at 115200; the app asks it (BAUD 0x28) for 460800 and, once the screen has answered at the old speed,
+    // changes its own port too. A screen without the command refuses (nothing changes); one that does not answer at the new speed is asked to go back; the screen itself
+    // falls back to 115200 after 2 s without a frame. 55-byte LIVE answer: 4.8 ms at 115200, 1.2 ms at 460800.
+    async _fast() {
+      if (!NATIVE || this.via !== 'usb' || !this.s || !this.s.setBaud || this.noFast) return false;
+      const B = 460800, r = await this.request(P.LINK.BAUD, [B & 255, (B >> 8) & 255, (B >> 16) & 255, B >>> 24], 700);
+      if (!r || r[0] !== 0) { this.noFast = true; return false; }                       // older firmware (refused) or no answer: stay at 115200
+      const set = await this.s.setBaud(B);
+      if (set && await this.request(P.LINK.SENSORS, [], 700)) { this.baud = B; return true; }          // any answer at the new speed will do
+      await this._slow(); this.noFast = true; return false;
+    }
+    async _slow() {                                                                      // back to 115200 (the screen does the same by itself after 2 s of silence)
+      if (this.s && this.s.setBaud) await this.s.setBaud(115200); this.baud = 115200;
+      for (let a = 0; a < 4; a++) if (await this.request(P.LINK.SENSORS, [], 800)) return true;
+      return false;
+    }
+    async recover() {                                                                    // the screen stopped answering at the fast speed (it fell back after a silent spell): start again at 115200
+      if (this.baud <= 115200 || !this.s || this.lost) return false;
+      if (!(await this._slow())) return false;
+      return this._fast();
     }
     async fileList() {
       const r = await this.request(P.LINK.FILE_LIST, [], 3000);
       if (!r || r[0]) return null;
       return String.fromCharCode(...r.slice(1)).split('\n').filter(Boolean).map((l) => { const i = l.lastIndexOf(':'); return { name: l.slice(0, i), size: +l.slice(i + 1) }; });
     }
-    async close() { if (this.s) await this.s.close(); if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect(); }
+    async close() {
+      if (this.s && this.baud > 115200 && !this.lost) { try { await this.request(P.LINK.BAUD, [115200 & 255, (115200 >> 8) & 255, 115200 >> 16, 0], 400); await this.s.setBaud(115200); this.baud = 115200; } catch (e) { /* the screen goes back by itself */ } }
+      if (this.s) await this.s.close(); if (this.dev && this.dev.gatt.connected) this.dev.gatt.disconnect();
+    }
     _onFrame(t, p) { const q = this.pending; if (q && t === (q.type | 0x80)) { this.pending = null; clearTimeout(q.tm); q.res(p); } }
     async _raw(bytes) {
       if (this.s) return this.s.write(bytes);
