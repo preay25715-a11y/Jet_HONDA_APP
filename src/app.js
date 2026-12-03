@@ -481,7 +481,9 @@
   async function mergeSensors(d) {
     const s = st.sens;
     if (s && st.gauge && Date.now() - s.t < 1500) {
-      if (s.afrOk) d.AFR = s.afr; if (s.eotOk) d.EOT = s.eot; if (s.o2Ok) d.O2 = s.o2; if (s.crpOk) d.CRP = s.crp; if (s.gearOk) d.GEAR = s.gear; if (s.obd) Object.assign(d, s.obd);
+      // d.gsrc = the sample IS the screen's LIVE answer: its AFR / oil / CRP are newer than the SENSORS block (asked a few times a second), so they are not replaced by it (v1.6.16)
+      const lv = (k) => d.gsrc && d[k] != null;
+      if (s.afrOk && !lv('AFR')) d.AFR = s.afr; if (s.eotOk && !lv('EOT')) d.EOT = s.eot; if (s.o2Ok) d.O2 = s.o2; if (s.crpOk && !lv('CRP')) d.CRP = s.crp; if (s.gearOk) d.GEAR = s.gear; if (s.obd) Object.assign(d, s.obd);
       const gk = d.gk || (d.gk = {}); if (s.afrOk) gk.AFR = 1; if (s.eotOk) gk.EOT = 1; if (s.o2Ok) gk.O2 = 1; if (s.crpOk) gk.CRP = 1;      // from the screen: never sent back to it
     }
     const g = window.JetGps && JetGps.current();

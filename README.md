@@ -183,6 +183,25 @@ android/           แอป Android (MainActivity + JetBridge: USB OTG / BLE / 
 ## v1.3.2
 - Version badge (e.g. `v1.3.3`) placed after "By เปรียวจูนเนอร์" in the header and on the licence screen.
 
+## v1.6.16 — much less delay between the Smart Gauge screen and the app
+Measured with a simulated screen that refreshes 25 values a second and a 10 ms answer time (desktop Chrome; the same test before / after):
+
+| | before (v1.6.15) | now |
+|---|---|---|
+| values of the screen that reach the Dash | 15.7 of 25 a second | **25 of 25** |
+| delay screen → Dash (RPM), mean / worst | 29 ms / 51 ms | **21 ms / 28 ms** |
+| **AFR** shown on the Dash | 113 ms late, 19 of 150 values | **21 ms, 150 of 150 values** |
+| questions to the screen a second | 19 | up to ~65 (only new values are processed) |
+
+What changed (all in the app; the screen's firmware is untouched, v1.0.15+ with LIVE, USB or Bluetooth):
+- **AFR / oil temperature / CRP were taken from the slow SENSORS block**, which was asked only every 5th round (~3 times a second) and was written over the newer values of the LIVE answer. They now come from the LIVE answer itself, every time. SENSORS is only used for what LIVE does not carry (O2 volts) and is asked 4 times a second (once a second while the screen has no values).
+- **No pause between questions:** the next LIVE question goes out the moment the answer is in — before the answer is processed — so the screen is already answering while the app draws. (The old loop slept 50 ms after every answer; with an OBD adapter also reading it slept 500 ms.) At most one question every 15 ms.
+- **Each new value is processed once:** an answer with nothing new is not drawn / logged again (the AFR LOG, graphs and learning see the same number of samples as before — a repeat is still passed on every 100 ms). A screen with no values (car off) is asked ~6 times a second only; a silent screen is reported "NO REPLY" after ~2.6 s (was ~3.6 s).
+- **Questions wait in a queue** instead of polling every 1 ms (the SENSORS read of the OBD page and the LIVE read no longer delay each other).
+- **A leak fixed:** the USB reader piled every byte it ever received into an array that was never emptied (a few MB an hour, more with faster asking). It now hands the bytes straight to the link.
+- **Setup shows the real speed:** "🟢 receiving … · USB · 24 new values/s · screen answers in 12 ms"; the header icon's tooltip shows the same. If the number of new values a second is lower than the screen's refresh rate, the screen (or the car behind it) is the limit, not the app.
+- Tests: browser suite with the simulated screen — steady values are asked ~70/s but processed once + 10/s heartbeat, a change shows within 120 ms, O2 volts still merged, quiet screen polled gently, two questions at once answered in order, no reply → NO REPLY → back to SYNC, old firmware stops asking, OBD loop + screen at the same time (screen only fills gaps), USB byte pile stays empty.
+
 ## v1.6.15 — nothing shows before the logo clip any more (no play button, no other page)
 - The video is **invisible (plain black) until its first frame is really playing**, then fades in (`#splash.vid.go`). Before that the Android WebView's own ▶ play button / poster / controls can no longer be seen: a 1×1 transparent `poster`, and every `::-webkit-media-controls*` part is hidden.
 - The splash now sits **above the licence page** (z-index 100000 > 99999) and the licence page is no longer hidden under `body.locked` while the clip plays: a phone without a licence used to show the licence / app page behind the loading clip. Now the clip plays first, then the licence page appears.

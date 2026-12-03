@@ -26,8 +26,7 @@
           for (;;) {
             const { value, done } = await this.reader.read();
             if (done) break;
-            for (const b of value) this.buf.push(b);
-            if (this.onData) this.onData(value);
+            if (this.onData) this.onData(value); else for (const b of value) this.buf.push(b);      // a consumer (GaugeLink / ELM) gets the bytes directly: not also piled up here for ever
             const w = this.waiters; this.waiters = []; w.forEach((f) => f());
           }
         } catch (e) { /* port lost */ } finally { try { this.reader.releaseLock(); } catch (e) {} }
@@ -65,7 +64,7 @@
     constructor() { this.buf = []; this.waiters = []; }
     async open(baud, quiet) {
       const p = waitEvt('usb-open', 60000);
-      Bus.h['usb-data'] = (b) => { const u = b64d(b); for (const x of u) this.buf.push(x); if (this.onData) this.onData(u); const w = this.waiters; this.waiters = []; w.forEach((f) => f()); };
+      Bus.h['usb-data'] = (b) => { const u = b64d(b); if (this.onData) this.onData(u); else for (const x of u) this.buf.push(x); const w = this.waiters; this.waiters = []; w.forEach((f) => f()); };
       Bus.h['usb-lost'] = () => { if (this.onLost) this.onLost(); };
       root.JetNative.usbOpen(baud, !!quiet);
       const r = await p;
@@ -236,7 +235,11 @@
       for (let i = 0; i < bytes.length; i += this.chunk) await this.rx.writeValueWithResponse(new Uint8Array(bytes.slice(i, i + this.chunk)));
     }
     async request(type, payload, timeout) {
-      while (this.pending) await P.sleep(1);
+      // one question at a time, in order: the next one starts the moment the previous one is answered (v1.6.16: no 1 ms polling wait)
+      const before = this.tail; let done; this.tail = new Promise((r) => { done = r; });
+      try { if (before) await before; while (this.pending) await P.sleep(1); return await this._ask(type, payload, timeout); } finally { done(); }
+    }
+    _ask(type, payload, timeout) {
       return new Promise(async (res) => {
         const q = { type, res, tm: setTimeout(() => { if (this.pending === q) this.pending = null; res(null); }, timeout || 1500) };
         this.pending = q;

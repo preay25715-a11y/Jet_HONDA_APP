@@ -91,8 +91,14 @@
   const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* full */ } } };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const FRESH = 1500;
+  // v1.6.16 — speed. The next LIVE question goes out the moment the answer is in (before it is processed), so the screen is already answering while the app draws;
+  // nothing waits between questions except GAP (15 ms = at most ~65 questions/s: the screen refreshes its values slower than that). An answer that carries no new value is
+  // not processed again (the Dash, the graphs and the AFR LOG see each new value once), except once in HEART ms so logging and 'steady value' learning go on.
+  const GAP = 15, HEART = 100, SENS_MS = 250, FAIL_WAIT = 250, IDLE_WAIT = 150;
+  // status + the 40 payload bytes up to the trip counters (the trip counters tick by themselves and say nothing about a new reading)
+  const same = (a, b) => { if (!a || !b || a.length !== b.length) return false; for (let i = 0; i < 41; i++) if (a[i] !== b[i]) return false; return true; };
   // state: off | conn (cable open, nothing yet) | flow | idle (screen has no values: car off / not linked) | demo | stall (no answer) | old (firmware without LIVE)
-  const F = { on: false, g: null, dev: null, state: 'off', msg: '', last: null, t: 0, n: 0, fails: 0, hist: [], rate: 0, since: 0, info: null, run: 0, retry: 0, asked: 0, pend: 0 };
+  const F = { on: false, g: null, dev: null, state: 'off', msg: '', last: null, t: 0, n: 0, m: 0, fails: 0, hist: [], rate: 0, rateNew: 0, rtt: 0, since: 0, info: null, run: 0, retry: 0, asked: 0, pend: 0 };
   const viaOf = () => (F.g && F.g.via === 'ble' ? 'ble' : 'usb');
   const ecuLive = () => !!(st.ecu && st.live);
   const flowing = () => F.on && F.state === 'flow' && F.rate > 0.3;
@@ -116,24 +122,39 @@
     await C.mergeSensors(x); C.showLive(x); C.emitLive(x);
   }
   async function loop(g, run) {
-    let cyc = 0, shown = F.state;
-    while (F.run === run && F.g === g && st.gauge === g && !g.lost) {
-      F.asked++; const r = await g.request(0x21, [], 700);
-      if (F.run !== run) break;
+    let shown = F.state, prev = null, procAt = 0, sensAt = Date.now();
+    const alive = () => F.run === run && F.g === g && st.gauge === g && !g.lost;
+    // one LIVE question (after `wait` ms); s0 = when it was sent
+    const ask = (wait) => (async () => { if (wait > 0) await sleep(wait); F.asked++; const s0 = performance.now(), r = await g.request(0x21, [], 700); return { r, s0, ms: performance.now() - s0 }; })();
+    const sens = () => g.sensors().then((s) => ({ sens: 1, s }), () => ({ sens: 1, s: null }));       // O2 volts etc. that LIVE does not carry
+    let nxt = ask(0);
+    while (alive()) {
+      const x = await nxt;
+      if (!alive()) break;
+      if (x.sens) { if (x.s) st.sens = F.state === 'demo' ? null : x.s; nxt = ask(F.state === 'idle' ? IDLE_WAIT : 0); continue; }
+      const { r, s0, ms } = x;
       const L = r && r[0] === 0 ? decodeLive(Array.from(r.slice(1))) : null;
-      if (L) { F.fails = 0; F.n++; try { await ingest(L); } catch (e) { console.error(e); } }
+      if (L) F.fails = 0;
       else if (r && r[0] === 2) { F.state = 'old'; F.last = null; break; }                    // refused: firmware older than v1.0.15
       else if (++F.fails >= 3 && F.state !== 'stall') { F.state = 'stall'; F.last = null; }
-      if (++cyc % 5 === 0 && !g.noSensors) { try { const s = await g.sensors(); if (s && F.run === run) st.sens = F.state === 'demo' ? null : s; } catch (e) { /* ignore */ } }   // O2 volts etc. that LIVE does not carry
+      // the next question goes out BEFORE this answer is processed
+      if (!g.noSensors && !ecuLive() && !F.fails && Date.now() - sensAt >= (F.state === 'idle' ? 1000 : SENS_MS)) { sensAt = Date.now(); nxt = sens(); }
+      else nxt = ask(F.fails ? FAIL_WAIT : F.state === 'idle' ? IDLE_WAIT : Math.max(ecuLive() ? 40 : 0, GAP - (performance.now() - s0)));
+      if (L) {
+        F.n++; F.rtt = F.rtt ? F.rtt * 0.8 + ms * 0.2 : ms;
+        const fresh = !same(r, prev), t = Date.now();
+        if (fresh) { prev = r; F.m++; }
+        if (fresh || t - procAt >= HEART) { procAt = t; try { await ingest(L); } catch (e) { console.error(e); } }
+        else F.t = t;
+      }
       if (F.state !== shown) { shown = F.state; render(); try { C.pills(); C.log(F.state === 'stall' || F.state === 'old' ? 'warn' : 'info', 'รับค่าจากจอ Smart Gauge (' + viaOf() + '): ' + F.state + ' · ' + (g.fw || '') + ' · ถามจอแล้ว ' + F.asked + ' ครั้ง · จอตอบ ' + F.n); } catch (e) { /* ignore */ } }
-      await sleep(F.fails ? 500 : ecuLive() ? 500 : 50);
     }
     if (F.run === run) { F.on = F.state === 'old' && st.gauge === g; if (!F.on) { F.state = 'off'; F.last = null; } }
     render();
   }
   function start(g, dev) {
     stop(); if (!g || !g.request) return;
-    F.retry = 0; F.on = true; F.g = g; F.dev = dev || null; F.state = 'conn'; F.last = null; F.n = 0; F.asked = 0; F.fails = 0; F.hist = []; F.rate = 0; F.since = Date.now(); F.info = null;
+    F.retry = 0; F.on = true; F.g = g; F.dev = dev || null; F.state = 'conn'; F.last = null; F.n = 0; F.m = 0; F.asked = 0; F.fails = 0; F.hist = []; F.rate = 0; F.rateNew = 0; F.rtt = 0; F.since = Date.now(); F.info = null;
     const run = ++F.run; render(); loop(g, run);
   }
   function stop() { F.run++; F.on = false; F.g = null; F.state = 'off'; F.last = null; render(); }
@@ -171,7 +192,7 @@
     if (!usb && !ble) h = 'เบราว์เซอร์นี้ไม่รองรับ USB / Bluetooth — ใช้แอป Android หรือ Chrome / Edge';
     else if (!on && F.state !== 'old') h = F.retry ? '🟡 จอหลุดการเชื่อมต่อ — กำลังเชื่อม Bluetooth ใหม่…' : 'ยังไม่ได้เชื่อม — เชื่อมจอ Smart Gauge ทางสาย USB (OTG) หรือ Bluetooth';
     else if (F.state === 'conn') h = via === 'ble' ? '🟡 เชื่อม Bluetooth แล้ว — รอจอส่งค่า…' : '🟡 เปิดสาย USB แล้ว — รอจอส่งค่า…';
-    else if (F.state === 'flow') h = '🟢 รับค่าจากจอ ' + esc((F.g && (F.g.fw || F.g.name)) || 'Smart Gauge') + (via === 'ble' ? ' · Bluetooth' : ' · USB') + ' · ' + F.rate.toFixed(1) + ' ครั้ง/วินาที' + (ecuLive() ? ' · ใช้เติมค่าที่ OBD ไม่มี' : ' · ป้อนเข้า Dash / AFR LOG');
+    else if (F.state === 'flow') h = '🟢 รับค่าจากจอ ' + esc((F.g && (F.g.fw || F.g.name)) || 'Smart Gauge') + (via === 'ble' ? ' · Bluetooth' : ' · USB') + ' · ' + F.rateNew.toFixed(0) + ' ค่าใหม่/วินาที · จอตอบใน ' + Math.round(F.rtt) + ' ms' + (ecuLive() ? ' · ใช้เติมค่าที่ OBD ไม่มี' : ' · ป้อนเข้า Dash / AFR LOG');
     else if (F.state === 'idle') h = '🟡 เชื่อมจอแล้ว แต่จอยังไม่มีค่า (จอยังไม่ได้ต่อรถ / กุญแจยังไม่ ON)';
     else if (F.state === 'demo') h = '🟠 จออยู่ในโหมดทดลอง (DEMO) — แสดงค่าจำลองบน Dash ให้ลองแอปได้ แต่ไม่บันทึกลง AFR LOG และไม่ปรับค่าที่แอปจำไว้';
     else if (F.state === 'stall') h = via === 'ble' ? '🔴 จอไม่ตอบ — อยู่ใกล้จอหรือไม่ / จอเปิดอยู่หรือไม่' : '🔴 จอไม่ตอบ — ตรวจสาย USB / เปิดจอไว้หรือไม่';
@@ -197,12 +218,12 @@
     b.className = 'chipst ' + c[0];
     t.innerHTML = c[1] + '<span class="sw' + (c[3] ? ' nn' : '') + '"> ' + c[2] + '</span>';                // landscape phones show the icon only, a narrow portrait phone too when all is well (CSS)
     const via = k === 'search' ? F.pend : k === 'retry' ? 'ble' : viaOf();
-    b.title = 'Smart Gauge · ' + (via === 'ble' ? 'Bluetooth' : 'USB') + ' · ' + c[2] + (k === 'flow' ? ' · ' + F.rate.toFixed(1) + '/s' : '');
+    b.title = 'Smart Gauge · ' + (via === 'ble' ? 'Bluetooth' : 'USB') + ' · ' + c[2] + (k === 'flow' ? ' · ' + F.rateNew.toFixed(0) + '/s · ' + Math.round(F.rtt) + ' ms' : '');
   }
   function pending(via) { F.pend = via || 0; chip(); }
   function tick() {
-    const now = Date.now(), h = F.hist; h.push([now, F.n]); while (h.length > 2 && now - h[0][0] > 3200) h.shift();
-    const a = h[0], dt = (now - a[0]) / 1000; F.rate = F.on && dt > 0.4 ? (F.n - a[1]) / dt : 0;
+    const now = Date.now(), h = F.hist; h.push([now, F.n, F.m]); while (h.length > 2 && now - h[0][0] > 3200) h.shift();
+    const a = h[0], dt = (now - a[0]) / 1000; F.rate = F.on && dt > 0.4 ? (F.n - a[1]) / dt : 0; F.rateNew = F.on && dt > 0.4 ? (F.m - a[2]) / dt : 0;
     chip();
     if ($('#mSet') && $('#mSet').classList.contains('show')) render();
   }
