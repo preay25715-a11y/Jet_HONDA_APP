@@ -183,6 +183,12 @@ android/           แอป Android (MainActivity + JetBridge: USB OTG / BLE / 
 ## v1.3.2
 - Version badge (e.g. `v1.3.3`) placed after "By เปรียวจูนเนอร์" in the header and on the licence screen.
 
+## v1.6.18 — new logo and new app icon
+- **New logo "JetHONDAAPP By เปรียวจูนเนอร์"** (round badge) in the app: start-up logo, licence page, header and the browser-tab icon. The badge is cut out of the picture with a transparent background, so it sits on the dark screens without a black square around it.
+- **New launcher icon on Android** — round badge on the dark background colour of the app; the adaptive icon keeps the badge inside the part that every phone shows, so a round, square or rounded-square icon shape never cuts the picture.
+- The start-up **video clip** is unchanged (it still shows the old logo); the new logo appears from the page after it.
+- Tools to change the logo again: `python3 tools/make_logo.py <picture>` (cuts the badge out → `assets/logo.png`), then `python3 tools/make_icons.py` (every in-app size and all Android icon sizes), then `python3 build.py`.
+
 ## v1.6.17 — faster USB link to the Smart Gauge screen (needs the screen's next firmware; nothing changes until then)
 - **New MFB-LINK command BAUD 0x28.** After connecting at 115200 (always), the Android app asks the screen for **460800**; the screen answers at the old speed, then both change. A 55-byte LIVE answer takes 4.8 ms at 115200 and 1.2 ms at 460800, so every question → answer round trip is about 4 ms shorter.
 - **Safe with every firmware:** a screen without the command refuses (status 2) and nothing changes; if the phone cannot change its port speed or the screen does not answer at the new speed, the app goes back by itself. The screen falls back to 115200 after 2 s without a frame, and the app asks for the fast speed again when the screen stops answering (e.g. after the phone was asleep). On disconnect the app asks the screen to go back to 115200 first.
