@@ -183,6 +183,11 @@ android/           แอป Android (MainActivity + JetBridge: USB OTG / BLE / 
 ## v1.3.2
 - Version badge (e.g. `v1.3.3`) placed after "By เปรียวจูนเนอร์" in the header and on the licence screen.
 
+## v1.6.19 — new start-up clip
+- The clip that plays when the app opens is now the new **JetHONDAAPP By เปรียวจูนเนอร์** clip (7.9 s, with sound, electric effect on the new logo). Everything else about the start-up is as in v1.6.15: nothing shows before the first frame plays, a tap skips the clip and stops the sound, the licence page (or the app) comes after it, and if the clip cannot play the still new logo is shown instead.
+- Encoded for the app: H.264 1280×720 24 fps + AAC 96 kbit/s, CRF 26 (1.5 MB, a little smaller than the old clip), `assets/intro.mp4`.
+- To change the clip again: `ffmpeg -i <new>.mp4 -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -r 24 -c:a aac -b:a 96k -movflags +faststart assets/intro.mp4`, then `python3 build.py`.
+
 ## v1.6.18 — new logo and new app icon
 - **New logo "JetHONDAAPP By เปรียวจูนเนอร์"** (round badge) in the app: start-up logo, licence page, header and the browser-tab icon. The badge is cut out of the picture with a transparent background, so it sits on the dark screens without a black square around it.
 - **New launcher icon on Android** — round badge on the dark background colour of the app; the adaptive icon keeps the badge inside the part that every phone shows, so a round, square or rounded-square icon shape never cuts the picture.
