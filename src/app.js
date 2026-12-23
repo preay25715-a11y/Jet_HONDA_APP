@@ -358,7 +358,7 @@
     }
   })();
   let lastN = -1, lastOn = -1, lastHot = false;
-  // colours: the red zone starts at the redline of the chosen bike (Setup); no redline = the old fixed 60 % mark
+  // colours: the red zone starts at the redline set for this vehicle (Setup); no redline = the old fixed 60 % mark
   function arcColors() {
     const rl = S.redline > 0 && S.rpmMax > 0 ? Math.min(1, S.redline / S.rpmMax) : 0.8;
     SEG.forEach((p, i) => {
@@ -434,7 +434,7 @@
   function resetTiles() { const pf = profile(); if (S.tilesBy) delete S.tilesBy[pf]; if (pf === 'b') S.tiles = null; saveS(); renderTiles(); }
   // after an OBD connection: identify the car, choose the tiles, poll the chosen channels fast
   function onObdReady(t) {
-    try { P.vehOnObd(t); } catch (e) { log('err', 'ระบุรุ่นรถไม่สำเร็จ: ' + e.message); }
+    try { P.vehOnObd(t); } catch (e) { log('err', 'ตรวจรหัสรถไม่สำเร็จ: ' + e.message); }
     const keys = t.channelKeys(), pf = isBike(t) ? 'b' : t.fuel === 'd' ? 'd' : 'g';
     st.autoTiles = autoTiles(keys, pf);
     t.afrPref = S.afrSrc || 'auto';

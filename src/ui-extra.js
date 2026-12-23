@@ -228,7 +228,7 @@
 
   /* ================= AFR LOG ================= */
   // The axes follow the engine: rows = RPM from idle up to the redline (closer together at low rpm, where idle / cruise tuning happens),
-  // columns = throttle 0–100 %. Redline and dial full-scale come from the chosen vehicle (Setup); without a redline 90 % of the dial is used.
+  // columns = throttle 0–100 %. Redline and dial full-scale are the numbers set for this vehicle (Setup); without a redline 90 % of the dial is used.
   // v1.6.5: a 20 × 13 grid that fits the screen without scrolling; both axes are evenly spaced (RPM rounded to 50 / 100, TPS in twelfths of 0–100 %)
   const AFR_ROWS = 20, AFR_COLS = 13;
   const AFR_XS = Array.from({ length: AFR_COLS }, (_, i) => Math.round(i * 100 / (AFR_COLS - 1)));

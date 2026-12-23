@@ -183,6 +183,17 @@ android/           แอป Android (MainActivity + JetBridge: USB OTG / BLE / 
 ## v1.3.2
 - Version badge (e.g. `v1.3.3`) placed after "By เปรียวจูนเนอร์" in the header and on the licence screen.
 
+## v1.6.20 — no vehicle model any more (the same as Smart Gauge screen v1.5.4 / v1.5.5)
+- The built-in **table of bike and car models is removed**, together with every model name and model preset (dial scale, redline, tank, gear count by model). The Smart Gauge screen did the same in its v1.5.4 ("ไม่ต้องเลือกรุ่นรถแล้ว"): the app and the screen now treat a vehicle the same way. The Setup page shows what the ECU tells (make / year / country from the VIN, fuel, VIN, ECU code) — never a model.
+- **What the app uses instead:**
+  - a **motorcycle** (Honda by VIN, the HONDA-KLINE box, or "ชนิดรถ = มอเตอร์ไซค์") starts with the neutral profile: no gear display, a dial that grows by itself;
+  - a **car** starts with generic numbers by fuel: petrol 8,000 rpm dial / redline 6,600 · petrol hybrid 7,000 / 6,000 · diesel 6,000 / 4,600 (the middle of the old table's redlines; no tank size, no injector size);
+  - the numbers you set in Setup (gears, dial, redline, tank, injectors, gear ratios, throttle 0 %) are **remembered for each vehicle** — now **cars too** (before, only bikes were remembered and a car got the table's numbers again at every connect). The vehicle is recognised by its VIN (first 8 characters), its ECU code, or — when the adapter gives neither — by the adapter's name.
+- Numbers an older version saved for a bike are kept and used as before. The model names those versions kept are dropped from the saved settings.
+- Removed: `HP.setModel`, `HP.BIKES`, `HP.KNOWN_IDS`, the VIN → Mazda model decode. Kept: `HP.identifyVin` (make, year, country, motorcycle yes/no) and `HP.vehOnObd`.
+- Nothing changes in the link to the Smart Gauge screen (MFB-LINK is the same since screen v1.4.0), the AFR LOG, or the start-up clip.
+- Tests: `node test/test.js` and the link tests pass; a browser test connects a petrol, a petrol-hybrid and a diesel car, a Honda bike by VIN and the HONDA-KLINE box in turn and checks that the numbers set for each one come back (car → bike → car → bike) and that no model name appears anywhere. Not tried on a real phone with a real car.
+
 ## v1.6.19 — new start-up clip
 - The clip that plays when the app opens is now the new **JetHONDAAPP By เปรียวจูนเนอร์** clip (7.9 s, with sound, electric effect on the new logo). Everything else about the start-up is as in v1.6.15: nothing shows before the first frame plays, a tap skips the clip and stops the sound, the licence page (or the app) comes after it, and if the clip cannot play the still new logo is shown instead.
 - Encoded for the app: H.264 1280×720 24 fps + AAC 96 kbit/s, CRF 26 (1.5 MB, a little smaller than the old clip), `assets/intro.mp4`.
